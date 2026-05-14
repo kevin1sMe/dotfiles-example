@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# 根据操作系统类型输出对应的 logo，供 tmux status-left 调用。
+# 输出使用 tmux 颜色格式（#[...]），可直接嵌入 status-left 格式字符串。
+
+case "$(uname -s)" in
+    Darwin)
+        # macOS：Apple logo（U+F8FF = \xef\xa3\xbf，macOS 私有区域字符，在 macOS 终端原生渲染）
+        printf '#[fg=colour255]\xef\xa3\xbf#[default]'
+        ;;
+    Linux)
+        # 读取发行版信息
+        distro_id=""
+        if [ -r /etc/os-release ]; then
+            distro_id="$(. /etc/os-release && echo "${ID:-}")"
+        fi
+        case "$distro_id" in
+            ubuntu)
+                # Ubuntu：红色 U，与 byobu 经典外观一致
+                printf '#[fg=colour196]U#[default]'
+                ;;
+            debian)
+                printf '#[fg=colour196]D#[default]'
+                ;;
+            fedora)
+                printf '#[fg=colour33]f#[default]'
+                ;;
+            arch)
+                printf '#[fg=colour39]A#[default]'
+                ;;
+            *)
+                # 其他 Linux：白色 L
+                printf '#[fg=colour252]L#[default]'
+                ;;
+        esac
+        ;;
+    *)
+        printf '#[fg=colour244]?#[default]'
+        ;;
+esac

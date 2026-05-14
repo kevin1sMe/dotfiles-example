@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 备份 / 临时
+*.bak
+*.tmp
+*.orig
+
+# Claude / Codex 本机缓存与登录态（绝不入仓）
+tt-status.json
+.credentials.json

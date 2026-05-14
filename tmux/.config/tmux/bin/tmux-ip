@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# 获取本机 IP 地址，兼容 macOS 和 Linux。
+# macOS：优先 en0（WiFi），次选 en1（以太网）
+# Linux：通过默认路由获取出口 IP
+
+case "$(uname -s)" in
+    Darwin)
+        # macOS：优先 en0，若无则尝试 en1
+        ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
+        ;;
+    Linux)
+        # Linux：通过默认路由获取出口 IP（1.1.1.1 仅用于触发路由查询，并不实际发包）
+        ip=$(ip route get 1.1.1.1 2>/dev/null | awk '{print $7; exit}')
+        ;;
+esac
+
+echo "${ip:-N/A}"

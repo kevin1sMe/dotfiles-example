@@ -1,0 +1,35 @@
+# lazygit 配置文件，由 dotfiles 仓库管理
+# 本文件应被软链接到 ~/.config/lazygit/config.yml
+
+git:
+  pagers:
+    - pager: delta --paging=never
+      colorArg: always
+
+# 刷新与后台 fetch 配置
+# fetchInterval: 0 禁用后台自动 fetch，避免与手动 pull 产生 ref 锁冲突
+refresher:
+  refreshInterval: 10
+  fetchInterval: 0
+
+# 退出保护：
+# - Esc 只用于返回上一级/关闭弹层，不应在顶层视图直接退出 lazygit。
+# - 在 tmux 常驻 window 或 popup 中使用时，避免误按 Esc 导致界面关闭。
+quitOnTopLevelReturn: false
+
+customCommands:
+  # 快捷键 Ctrl+A 触发 AI commit 信息生成
+  # 需要在 $PATH 中提供一个 `ai-commit-candidates` 脚本，每行输出一条候选 commit message
+  - key: '<c-a>'
+    context: 'files'
+    description: 'Pick AI commit message'
+    command: 'git commit -m {{ .Form.Msg | quote }}'
+    loadingText: 'Generating AI commit messages...'
+    prompts:
+      - type: 'menuFromCommand'
+        title: 'AI Commits'
+        key: 'Msg'
+        command: 'ai-commit-candidates'
+        filter: '^(?P<msg>.+)$'
+        valueFormat: '{{ .msg }}'
+        labelFormat: '{{ .msg | green }}'

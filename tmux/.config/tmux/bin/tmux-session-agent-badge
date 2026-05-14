@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# 维护 tmux session 级 agent 状态聚合 badge，供 choose-tree -F 使用。
+#
+# 用法：
+#   tmux-session-agent-badge <session_name>   # 输出该 session 的 badge（可用于命令行调试）
+#   tmux-session-agent-badge --refresh-all    # 遍历所有 session，把 badge 写入各 session 的 @agent-badge
+#                                             # （供周期性 hook 调用；自身输出为空）
+#
+# 输出示例：❓×1 ❌×1 🔄×2 ✅×1；session 内无 agent 则输出空串。
+# 数据源：tmux-with-agent 维护的 ~/.claude/tmux-agent-status.json（按 pane_id 索引）。
+# 通过 tmux list-panes -s 过滤掉已关闭 pane，避免 JSON 残留状态污染。
+
+set -euo pipefail
+
+STATUS_FILE="$HOME/.claude/tmux-agent-status.json"
+
+# 计算单个 session 的 badge 字符串（不存在时输出空）
+compute_badge() {
+  local session="$1"
+  [ -z "$session" ] && return 0
+  [ -f "$STATUS_FILE" ] || return 0
+
+  local panes
+  panes=$(tmux list-panes -s -t "$session" -F '#{pane_id}' 2>/dev/null) || return 0
+  [ -z "$panes" ] && return 0
+
+  PANES="$panes" STATUS_FILE="$STATUS_FILE" python3 - <<'PY'
+import json, os
+try:
+    with open(os.environ["STATUS_FILE"], "r", encoding="utf-8") as f:
+        data = json.load(f)
+except Exception:
+    raise SystemExit
+panes = set(os.environ["PANES"].split())
+counts = {"running": 0, "input_required": 0, "done": 0, "error": 0}
+for pid, info in data.items():
+    if pid in panes and info.get("status") in counts:
+        counts[info["status"]] += 1
+if not any(counts.values()):
+    raise SystemExit
+# 优先级：input_required / error 排前面，方便一眼看到"需要回去处理"的 session
+parts = []
+if counts["input_required"]:
+    parts.append(f"❓×{counts['input_required']}")
+if counts["error"]:
+    parts.append(f"❌×{counts['error']}")
+if counts["running"]:
+    parts.append(f"🔄×{counts['running']}")
+if counts["done"]:
+    parts.append(f"✅×{counts['done']}")
+print(" ".join(parts))
+PY
+}
+
+case "${1:-}" in
+  --refresh-all)
+    # 遍历所有 session，把 badge 写入各自的 @agent-badge user-option。
+    # 不存在 tmux server 时静默退出（避免 status-line 渲染期间报错）。
+    tmux list-sessions -F '#{session_name}' 2>/dev/null | while IFS= read -r s; do
+      [ -z "$s" ] && continue
+      badge=$(compute_badge "$s" || true)
+      # set-option 是幂等的；空值也写，避免上次的旧 badge 残留
+      tmux set-option -t "$s" -q @agent-badge "$badge" 2>/dev/null || true
+    done
+    # status-line 调用此分支时不需要任何输出
+    ;;
+  "")
+    exit 0
+    ;;
+  *)
+    compute_badge "$1"
+    ;;
+esac

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# 将解释器进程名（node/python 等）替换为实际运行的脚本名
+# 用法：tmux-window-name <pid> <pane_current_command>
+pid="$1"
+cmd="$2"
+
+case "$cmd" in
+    node)
+        # 从完整命令行取第二个字段（脚本路径），去掉 .js 后缀
+        script=$(ps -p "$pid" -o args= 2>/dev/null | awk '{print $2}')
+        [ -n "$script" ] && basename "${script%.js}" || echo "node"
+        ;;
+    python|python3)
+        script=$(ps -p "$pid" -o args= 2>/dev/null | awk '{print $2}')
+        [ -n "$script" ] && basename "${script%.py}" || echo "$cmd"
+        ;;
+    *)
+        echo "$cmd"
+        ;;
+esac
